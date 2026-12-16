@@ -18,14 +18,44 @@ LAGOS = timezone(timedelta(hours=1))
 SETTLED = "10"  # the isSettled value in the settled bets URL
 WEB = Path(__file__).parent / "web"
 
-def load_bets(folder):
-    bets = {}  # orderId -> (date placed, stake, returned)
-    open_ids = set()
-    total = None  # number of settled bets the site says you have
-    seen = 0
+def parse_bet(bet):
+    field = "orderId"
+    try:
+        key = bet[field]
+        if type(key) not in (str, int) or not str(key).strip():
+            raise ValueError
+        field = "createTime"
+        stamp = str(bet[field])
+        if not stamp.isdigit() or len(stamp) != 13:
+            raise ValueError
+        placed = datetime.fromtimestamp(int(stamp) / 1000, LAGOS)
+        amounts = []
+        for field in ("totalStake", "totalWinnings"):
+            amount = Decimal(str(bet[field]))
+            if not amount.is_finite():
+                raise ValueError
+            amounts.append(amount)
+        return str(key), placed, *amounts
+    except (KeyError, TypeError, ValueError, ArithmeticError, OSError):
+        raise ValueError(f"Invalid bet field {field}.") from None
 
-    # Files are read oldest first, so the newest capture of a bet wins
-    for file in sorted(Path(folder).rglob("*.json")):
+
+def load_bets(folder):
+    bets = {}
+    open_ids = set()
+    total = None
+    seen = 0
+    files = sorted(Path(folder).rglob("*.json"))
+    statuses = [f for f in files if f.name == "status.json"]
+    scan = None
+    if statuses:
+        latest = statuses[-1]
+        scan = json.loads(latest.read_text(encoding="utf-8"))
+        total = scan["total"]
+        # Never mix a new scan with stale pages from a previous run.
+        files = [f for f in files if f.parent == latest.parent and f.stem.isdigit()]
+
+    for file in files:
         record = json.loads(file.read_text(encoding="utf-8"))
         url = record.get("url", "")
         if "realbetlist" not in url:
@@ -34,20 +64,20 @@ def load_bets(folder):
         data = record["body"]["data"]
         status = parse_qs(urlparse(url).query).get("isSettled", [""])[0]
         if status != SETTLED:
-            open_ids.update(bet["orderId"] for bet in data["entityList"])
+            open_ids.update(str(bet["orderId"]) for bet in data["entityList"])
             continue
 
         total = data.get("totalNum")
         for bet in data["entityList"]:
             seen += 1
-            bets[bet["orderId"]] = (
-                datetime.fromtimestamp(int(bet["createTime"]) / 1000, LAGOS),
-                Decimal(str(bet["totalStake"])),
-                Decimal(str(bet["totalWinnings"])),
-            )
+            key, placed, stake, returned = parse_bet(bet)
+            bets[key] = (placed, stake, returned)
 
+    if scan and scan["state"] == "COMPLETE" and scan["saved"] != len(bets):
+        scan.update(state="INCOMPLETE", reason="Saved files no longer match the scan count.")
     info = {
         "total": total,
+        "scan": scan,
         "duplicates": seen - len(bets),
         "open": len(open_ids - bets.keys()),
     }
@@ -71,7 +101,7 @@ def main():
     folder = sys.argv[1] if len(sys.argv) > 1 else "captures"
     bets, info = load_bets(folder)
 
-    if not bets:
+    if not bets and not info["scan"]:
         raise SystemExit(f"No settled bets found in {folder}/")
 
     data = {"months": by_month(bets), "count": len(bets), **info}
@@ -80,6 +110,8 @@ def main():
     (WEB / "data.js").write_text(text, encoding="utf-8")
 
     print(f"{len(bets)} bets, {info['duplicates']} duplicates removed")
+    if info["scan"]:
+        print(info["scan"]["state"], info["scan"]["reason"])
     webbrowser.open((WEB / "index.html").resolve().as_uri())
 
 
