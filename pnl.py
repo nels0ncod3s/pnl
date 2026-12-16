@@ -1,19 +1,61 @@
-import json, pathlib
-from urllib.parse import urlparse, parse_qs
-from collections import defaultdict
+"""
+Adds up stake, returns and profit from the saved bet history.
 
-run = sorted(pathlib.Path("captures").glob("run_*"))[-1]
-groups = defaultdict(dict)  # isSettled value -> {orderId: (stake, winnings)}
+Run:  python pnl.py           (reads captures/)
+      python pnl.py sample    (reads sample/)
+"""
 
-for f in sorted(run.glob("*.json")):
-    rec = json.loads(f.read_text(encoding="utf-8"))
-    if "realbetlist" not in rec["url"]:
-        continue
-    q = {k.lower(): v[0] for k, v in parse_qs(urlparse(rec["url"]).query).items()}
-    for b in rec["body"].get("data", {}).get("entityList", []):
-        groups[q.get("issettled")][b["orderId"]] = (float(b["totalStake"]), float(b["totalWinnings"]))
+import json
+import sys
+from decimal import Decimal
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
 
-for key, bets in groups.items():
-    stake = sum(s for s, w in bets.values())
-    won = sum(w for s, w in bets.values())
-    print(f"isSettled={key}: {len(bets)} bets | staked {stake:,.2f} | returned {won:,.2f} | profit {won - stake:,.2f}")
+
+def load_bets(folder):
+    groups = {}  # isSettled value -> {orderId: (stake, returned)}
+    totals = {}  # isSettled value -> number of bets the site says exist
+
+    for file in sorted(Path(folder).rglob("*.json")):
+        record = json.loads(file.read_text(encoding="utf-8"))
+        url = record.get("url", "")
+        if "realbetlist" not in url:
+            continue
+
+        query = parse_qs(urlparse(url).query)
+        key = query.get("isSettled", ["unknown"])[0]
+        data = record["body"]["data"]
+        totals[key] = data.get("totalNum")
+
+        for bet in data["entityList"]:
+            # Keyed by orderId, so a page captured twice is counted once
+            groups.setdefault(key, {})[bet["orderId"]] = (
+                Decimal(str(bet["totalStake"])),
+                Decimal(str(bet["totalWinnings"])),
+            )
+
+    return groups, totals
+
+
+def main():
+    folder = sys.argv[1] if len(sys.argv) > 1 else "captures"
+    groups, totals = load_bets(folder)
+
+    if not groups:
+        raise SystemExit(f"No bet data found in {folder}/")
+
+    for key, bets in groups.items():
+        staked = sum(stake for stake, _ in bets.values())
+        returned = sum(won for _, won in bets.values())
+
+        print(f"\nisSettled={key}: {len(bets)} of {totals[key]} bets")
+        print(f"  staked   {staked:,.2f}")
+        print(f"  returned {returned:,.2f}")
+        print(f"  profit   {returned - staked:,.2f}")
+
+        if totals[key] and len(bets) < totals[key]:
+            print("  WARNING: incomplete, so this is not your real total")
+
+
+if __name__ == "__main__":
+    main()
