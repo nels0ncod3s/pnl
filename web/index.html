@@ -1,16 +1,55 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-NG">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>My PnL card</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>SportyBet · PnL</title>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&display=swap">
   <link rel="stylesheet" href="style.css">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
 </head>
 <body>
+  <header>
+    <div class="brand"><svg width="36" height="32" viewBox="0 0 36 32" aria-hidden="true"><path fill="#e62334" d="M0 30V20H10V10H20V0H35V12H25V22H15V30Z"/><path fill="currentColor" d="M23 30V20H35V30Z"/></svg>PnL <span>SportyBet</span></div>
+    <nav aria-label="Dashboard">
+      <a href="#performance" id="homeLink">Performance</a>
+      <a href="#analytics" id="analyticsLink">Analytics</a>
+    </nav>
+  </header>
   <main>
-    <select id="month" aria-label="Month"></select>
-    <div id="card">No data yet. Run python pnl.py</div>
+    <div class="heading">
+      <h1><b id="title">Performance</b><span>.</span></h1>
+      <label id="picker" hidden>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v5m10-5v5M3 11h18"/></svg>
+        <select id="month" aria-label="Reporting period"></select>
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
+      </label>
+      <select id="range" aria-label="Analytics date range" hidden>
+        <option value="7">Last 7D</option>
+        <option value="30" selected>Last 30D</option>
+        <option value="90">Last 90D</option>
+        <option value="all">All time</option>
+      </select>
+    </div>
+    <p id="warning" hidden></p>
+    <div class="layout" id="overviewPanel">
+      <div id="card" aria-live="polite">Run <code>python pnl.py</code> to load your settled bets.</div>
+      <aside hidden>
+        <div class="rail"><h2>Monthly P&amp;L</h2><span id="year"></span></div>
+        <div id="list"></div>
+        <button id="all" type="button"><span>All months</span><strong></strong></button>
+      </aside>
+    </div>
+    <section id="graphPanel" hidden aria-label="Cumulative results">
+      <div class="tools">
+        <div><p id="date"></p><output id="value"></output></div>
+        <div class="switch" role="group" aria-label="Metric">
+          <button id="roi" aria-pressed="true">ROI</button>
+          <button id="profit" aria-pressed="false">P&amp;L</button>
+        </div>
+      </div>
+      <svg id="plot" role="slider" tabindex="0" aria-label="Daily cumulative performance" aria-valuemin="0"></svg>
+    </section>
   </main>
   <script src="data.js"></script>
   <script src="app.js"></script>

@@ -3,7 +3,7 @@ Reads the saved bet history and hands the numbers to the web page.
 The page itself lives in web/. Edit that folder to change how it looks.
 
 Run:  python pnl.py           (reads captures/)
-      python pnl.py sample    (reads sample/)
+      python pnl.py PATH      (reads another capture folder)
 """
 
 import json
@@ -63,6 +63,7 @@ def load_bets(folder):
             if status["state"] != "COMPLETE":
                 scan = {"state": "INCOMPLETE", "reason": status["reason"]}
 
+    counts = {run: 0 for run, _ in checks}
     for file in files:
         record = json.loads(file.read_text(encoding="utf-8"))
         url = record.get("url", "")
@@ -76,10 +77,15 @@ def load_bets(folder):
             continue
 
         for bet in data["entityList"]:
+            if file.parent in counts:
+                counts[file.parent] += 1
             seen += 1
             key, placed, stake, returned = parse_bet(bet)
             bets[key] = (placed, stake, returned)
 
+    for run, status in checks:
+        if status.get("saved", counts[run]) != counts[run]:
+            scan = {"state": "INCOMPLETE", "reason": "Saved pages do not match the scan count."}
     info = {
         "total": total,
         "scan": scan,
@@ -94,22 +100,40 @@ def by_month(bets):
     for placed, stake, returned in bets.values():
         month = months.setdefault(
             (placed.year, placed.month),
-            {"name": placed.strftime("%B %Y"), "bets": 0, "staked": 0, "returned": 0},
+            {"name": placed.strftime("%B %Y"), "bets": 0, "won": 0, "lost": 0, "even": 0,
+             "staked": 0, "returned": 0, "winProfit": 0, "net": 0},
         )
+        # Classify each settled slip once, after removing duplicate order IDs.
+        net = returned - stake
+        outcome = "won" if net > 0 else "lost" if net < 0 else "even"
+        month[outcome] += 1
+        month["net"] += net
+        month["winProfit"] += max(net, 0)
         month["bets"] += 1
         month["staked"] += stake
         month["returned"] += returned
     return [months[key] for key in sorted(months, reverse=True)]
 
 
+def daily_totals(bets):
+    # Use Lagos placement dates and integer kobo, without exporting order IDs.
+    dates = {}
+    for placed, stake, payout in bets.values():
+        day = placed.date().isoformat()
+        row = dates.setdefault(day, [0, 0])
+        row[0] += int(round(stake * 100))
+        row[1] += int(round((payout - stake) * 100))
+    return dict(sorted(dates.items()))
+
+
 def main():
-    folder = sys.argv[1] if len(sys.argv) > 1 else "captures"
+    folder = sys.argv[1] if len(sys.argv) > 1 else WEB.parent / "captures"
     bets, info = load_bets(folder)
 
-    if not bets and not info["scan"]:
-        raise SystemExit(f"No settled bets found in {folder}/")
+    if not Path(folder).is_dir():
+        raise SystemExit(f"Missing capture folder: {folder}")
 
-    data = {"months": by_month(bets), "count": len(bets), **info}
+    data = {"months": by_month(bets), "daily": daily_totals(bets), "count": len(bets), **info}
     # default=float turns Decimal amounts into plain numbers
     text = "window.PNL = " + json.dumps(data, indent=2, default=float) + ";"
     (WEB / "data.js").write_text(text, encoding="utf-8")
