@@ -46,14 +46,22 @@ def load_bets(folder):
     total = None
     seen = 0
     files = sorted(Path(folder).rglob("*.json"))
-    statuses = [f for f in files if f.name == "status.json"]
     scan = None
-    if statuses:
-        latest = statuses[-1]
-        scan = json.loads(latest.read_text(encoding="utf-8"))
-        total = scan["total"]
+    checks = []  # (folder, status) for the newest run of each list
+    for name in ("history", "recent"):
+        latest = max(Path(folder).glob(f"run_*_{name}/status.json"), default=None)
+        if latest:
+            checks.append((latest.parent, json.loads(latest.read_text(encoding="utf-8"))))
+    if checks:
+        folders = [run for run, _ in checks]
         # Never mix a new scan with stale pages from a previous run.
-        files = [f for f in files if f.parent == latest.parent and f.stem.isdigit()]
+        files = [f for f in files if f.parent in folders and f.stem.isdigit()]
+        scan = {"state": "COMPLETE", "reason": "Both history lists were scanned."}
+        if len(checks) < 2:
+            scan = {"state": "INCOMPLETE", "reason": "One of the two lists has not been scanned."}
+        for run, status in checks:
+            if status["state"] != "COMPLETE":
+                scan = {"state": "INCOMPLETE", "reason": status["reason"]}
 
     for file in files:
         record = json.loads(file.read_text(encoding="utf-8"))
@@ -67,14 +75,11 @@ def load_bets(folder):
             open_ids.update(str(bet["orderId"]) for bet in data["entityList"])
             continue
 
-        total = data.get("totalNum")
         for bet in data["entityList"]:
             seen += 1
             key, placed, stake, returned = parse_bet(bet)
             bets[key] = (placed, stake, returned)
 
-    if scan and scan["state"] == "COMPLETE" and scan["saved"] != len(bets):
-        scan.update(state="INCOMPLETE", reason="Saved files no longer match the scan count.")
     info = {
         "total": total,
         "scan": scan,

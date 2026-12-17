@@ -1,47 +1,53 @@
-:root {
-  --red: #e41827; --black: #0b0b0d; --coral: #f26b7a;
-  --loss: #ff4252; --win: #2ee56b; --white: #fff; --muted: #9e9ea4;
-}
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body {
   min-height: 100vh; display: flex; align-items: center; justify-content: center;
-  padding: 24px; background: var(--red); color: var(--white);
-  font-family: Roboto, system-ui, sans-serif;
+  padding: 24px; background: #e41827; color: #fff;
+  font-family: "Segoe UI", system-ui, sans-serif;
 }
-main { width: 100%; max-width: 820px; }
+main { width: 100%; max-width: min(820px, max(320px, calc((100vh - 110px) * 1.58))); }
 
-/* Text dropdown with a down arrow */
 select {
-  appearance: none; border: 0; cursor: pointer; margin-bottom: 16px;
-  padding-right: 28px; color: var(--white); font: 700 1.25rem Roboto, system-ui, sans-serif;
+  appearance: none; border: 0; cursor: pointer; margin-bottom: 16px; padding-right: 28px;
+  color: #fff; font: 700 1.25rem "Segoe UI", system-ui, sans-serif;
   background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='10'%3E%3Cpath d='M1 1l7 7 7-7' fill='none' stroke='white' stroke-width='2.5'/%3E%3C/svg%3E") no-repeat right center;
 }
 option { color: #000; }
 
+/* cqi = 1% of the card's width, so the whole card scales together */
+.frame { container-type: inline-size; }
 .summary-card {
-  position: relative; overflow: hidden; display: flex; align-items: center;
-  min-height: 490px; padding: 46px 52px; background: var(--black);
-  border: 2.5px solid var(--coral); border-radius: 36px;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, .45);
+  position: relative; overflow: hidden; aspect-ratio: 1215 / 768;
+  background: #000; border: .25cqi solid #f0707c; border-radius: 3.5cqi;
 }
 .pixels {
-  position: absolute; inset: 0 0 0 35%;
-  display: grid; grid-template: repeat(8, 1fr) / repeat(8, 1fr);
-  -webkit-mask-image: linear-gradient(to right, transparent, rgba(0,0,0,.25) 22%, rgba(0,0,0,.85) 48%, #000 70%);
-  mask-image: linear-gradient(to right, transparent, rgba(0,0,0,.25) 22%, rgba(0,0,0,.85) 48%, #000 70%);
+  position: absolute; top: 0; bottom: 0; right: 0; width: 62.4%;
+  display: grid; grid-template: repeat(10, 1fr) / repeat(10, 1fr);
 }
-.pixels i { background: var(--red); }
-.info { position: relative; flex: 1; }
-h2 { font: 700 1.6rem Montserrat, system-ui, sans-serif; }
-.percent { font: 800 clamp(2.8rem, 9vw, 5rem) Montserrat, system-ui, sans-serif; margin: 8px 0 28px; }
-.win { color: var(--win); } .loss { color: var(--loss); }
-dl { display: grid; grid-template-columns: repeat(2, max-content); gap: 18px 36px; }
-dt { color: var(--muted); font-size: .85rem; }
-dd { font-size: 1.15rem; font-weight: 500; }
-.line { margin-top: 32px; }
-.art { position: relative; width: 46%; height: auto; }
+.info { position: absolute; top: 6cqi; left: 6cqi; }
+h2, .percent { font-family: Unbounded, system-ui, sans-serif; white-space: nowrap; }
+h2 { font-size: 4.3cqi; font-weight: 600; line-height: 1.3; }
+.percent { font-size: 9.2cqi; font-weight: 800; line-height: 1.3; margin: 1.5cqi 0 3.5cqi; }
+.win { color: #2ee56b; }
+.loss { color: #ff3b47; }
+dl { display: grid; grid-template-columns: 26.7cqi auto; row-gap: 3cqi; white-space: nowrap; }
+dt { color: #9a9a9a; font-size: 2.3cqi; }
+dd { font-size: 3cqi; font-variant-numeric: tabular-nums; }
+.line { font-size: 2.8cqi; margin-top: 5.5cqi; }
+.partial { font-size: 2cqi; color: #9a9a9a; margin-top: 1cqi; }
 
+.art { position: absolute; }
+.art.flying { left: 49cqi; top: 7.4cqi; width: 50cqi; }
+.art.stack { left: 54cqi; top: 17cqi; width: 42cqi; }
+
+/* Phones: stack the text above the art so it stays readable */
 @media (max-width: 620px) {
-  .summary-card { flex-direction: column; padding: 32px 24px; }
-  .art { width: 80%; }
+  .summary-card { aspect-ratio: auto; padding: 28px 22px; }
+  .pixels { display: none; }
+  .info, .art.flying, .art.stack { position: static; }
+  .art.flying, .art.stack { display: block; width: 80%; margin: 24px auto 0; }
+  h2 { font-size: 1.4rem; }
+  .percent { font-size: 2.8rem; }
+  dl { grid-template-columns: 1fr 1fr; }
+  dt, .partial { font-size: .8rem; }
+  dd, .line { font-size: 1rem; }
 }

@@ -3,3 +3,7 @@
 sample/
 captures/
 web/data.js
+old_keep/
+discover.js
+probe.js
+__pycache__
