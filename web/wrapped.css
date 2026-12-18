@@ -22,7 +22,8 @@ body{min-height:100svh;overflow:hidden;font:16px "Segoe UI",Arial,sans-serif;bac
 /* Story */
 #stage{position:fixed;inset:0;z-index:1;display:flex;flex-direction:column;justify-content:center;padding:clamp(28px,7vw,110px);padding-top:70px;padding-bottom:96px;cursor:pointer;user-select:none}
 .bars{position:fixed;top:16px;left:16px;right:64px;z-index:5;display:flex;gap:6px;color:#fff;mix-blend-mode:difference}
-.bars i{position:relative;flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.3)}
+.bars button{flex:1;padding:10px 0;border:0;background:none;cursor:pointer}
+.bars i{display:block;position:relative;height:6px;border-radius:3px;background:rgba(255,255,255,.3)}
 .bars i.done{background:#fff}
 .bars b{display:block;height:100%;border-radius:3px;background:#fff;animation:fill var(--ms) linear forwards}
 .bars b::after{content:"";position:absolute;right:-5px;top:-3px;width:12px;height:12px;border-radius:50%;background:#fff;box-shadow:0 0 10px 2px #fff}

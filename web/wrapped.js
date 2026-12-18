@@ -12,7 +12,7 @@ const tone = (n) => (n >= 0 ? "pos" : "neg");
 // Soft ambient music made live in the browser (no audio file, nothing copyrighted).
 // Change VOLUME, CHORD_S (seconds per chord) or CHORDS to change the mood.
 const music = (() => {
-  const VOLUME = 0.16, CHORD_S = 6;
+  const VOLUME = 0.5, CHORD_S = 6;
   const CHORDS = [[220, 261.63, 329.63], [174.61, 220, 261.63], [130.81, 164.81, 196], [196, 246.94, 293.66]];
   let ctx, master, filter, next = 0, step = 0, on = true;
 
@@ -147,10 +147,12 @@ if (w && months.length) {
       ${s.art ? `<img class="art" src="${s.art}" alt="">` : ""}`;
 
     // The current bar fills over the reading time, then the story moves on by itself
-    bars.innerHTML = slides.map((_, n) =>
-      n < at || (n === at && s.last) ? '<i class="done"></i>'
-      : n === at && s.gate && !started ? "<i></i>"
-      : n === at ? `<i><b style="--ms:${readMs(s)}ms"></b></i>` : "<i></i>").join("");
+    bars.innerHTML = slides.map((_, n) => {
+      const pill = n < at || (n === at && s.last) ? '<i class="done"></i>'
+        : n === at && s.gate && !started ? "<i></i>"
+        : n === at ? `<i><b style="--ms:${readMs(s)}ms"></b></i>` : "<i></i>";
+      return `<button type="button" data-n="${n}" aria-label="Go to slide ${n + 1}">${pill}</button>`;
+    }).join("");
     bars.querySelector("b")?.addEventListener("animationend", () => show(at + 1));
 
     document.getElementById("prev").disabled = at === 0;
@@ -158,8 +160,8 @@ if (w && months.length) {
     document.getElementById("again")?.addEventListener("click", () => show(0));
   }
 
-  const begin = () => { started = true; music.start(); document.getElementById("sound").hidden = false; show(1); };
-  const go = (to) => (!started && at === 0 && to > 0 ? begin() : show(to));
+  const begin = (to = 1) => { started = true; music.start(); document.getElementById("sound").hidden = false; show(to); };
+  const go = (to) => (!started && at === 0 && to > 0 ? begin(to) : show(to));
 
   // Tap the left 30% to go back, the rest to go forward. Press and hold to pause.
   let downAt = 0;
@@ -175,6 +177,11 @@ if (w && months.length) {
   stage.addEventListener("pointerup", (e) => release(e, true));
   stage.addEventListener("pointercancel", (e) => release(e, false));
   stage.addEventListener("pointerleave", (e) => release(e, false));
+
+  bars.addEventListener("click", (e) => {
+    const pill = e.target.closest("button");
+    if (pill) go(Number(pill.dataset.n));
+  });
 
   document.getElementById("prev").addEventListener("click", () => show(at - 1));
   document.getElementById("next").addEventListener("click", () => go(at + 1));
