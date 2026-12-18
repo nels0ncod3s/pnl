@@ -21,13 +21,13 @@ body{min-height:100svh;overflow:hidden;font:16px "Segoe UI",Arial,sans-serif;bac
 
 /* Story */
 #stage{position:fixed;inset:0;z-index:1;display:flex;flex-direction:column;justify-content:center;padding:clamp(28px,7vw,110px);padding-top:70px;padding-bottom:96px;cursor:pointer;user-select:none}
-.bars{position:fixed;top:16px;left:16px;right:60px;z-index:5;display:flex;gap:6px;color:#fff;mix-blend-mode:difference}
-.bars i{flex:1;height:4px;border-radius:2px;background:currentColor;opacity:.3;overflow:hidden}
-.bars i.done{opacity:1}
-.bars i:has(b){opacity:.45}
-.bars b{display:block;height:100%;background:#fff;transform-origin:left;animation:fill var(--ms) linear forwards}
+.bars{position:fixed;top:16px;left:16px;right:64px;z-index:5;display:flex;gap:6px;color:#fff;mix-blend-mode:difference}
+.bars i{position:relative;flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.3)}
+.bars i.done{background:#fff}
+.bars b{display:block;height:100%;border-radius:3px;background:#fff;animation:fill var(--ms) linear forwards}
+.bars b::after{content:"";position:absolute;right:-5px;top:-3px;width:12px;height:12px;border-radius:50%;background:#fff;box-shadow:0 0 10px 2px #fff}
 .paused .bars b{animation-play-state:paused}
-@keyframes fill{from{transform:scaleX(0)}}
+@keyframes fill{from{width:0}to{width:100%}}
 .close{position:fixed;top:6px;right:16px;z-index:5;font-size:40px;line-height:1;text-decoration:none;color:#fff;mix-blend-mode:difference}
 .slide{position:relative;animation:rise .5s ease both;max-width:62rem}
 .kicker{font:600 12px "Courier New",monospace;text-transform:uppercase;letter-spacing:.16em;color:var(--sub);margin-bottom:2.4vh}
@@ -41,6 +41,14 @@ body{min-height:100svh;overflow:hidden;font:16px "Segoe UI",Arial,sans-serif;bac
 .controls{position:fixed;left:0;right:0;bottom:22px;z-index:5;display:flex;justify-content:center;gap:14px}
 .controls button{width:52px;height:52px;border:0;border-radius:50%;font-size:26px;line-height:1;color:#fff;background:rgba(0,0,0,.45);backdrop-filter:blur(6px);cursor:pointer;transition:opacity .2s,background .2s}
 .controls button:hover:not(:disabled){background:rgba(0,0,0,.7)}
+.chart{position:relative;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:clamp(4px,1vw,12px);height:min(30vh,260px);max-width:44rem;margin:4vh 0 5vh}
+.chart::after{content:"";position:absolute;left:0;right:0;top:50%;height:2px;background:var(--fg);opacity:.3}
+.col{position:relative}
+.col em{position:absolute;top:calc(100% + 8px);left:0;right:0;text-align:center;font:600 12px "Courier New",monospace;color:var(--sub);font-style:normal}
+.bar{position:absolute;left:0;right:0;height:var(--h);min-height:3px;border-radius:4px;animation:grow .7s calc(var(--i)*70ms) both}
+.bar.up{bottom:50%;background:var(--pos);transform-origin:bottom}
+.bar.down{top:50%;background:var(--neg);transform-origin:top}
+@keyframes grow{from{transform:scaleY(0)}}
 .controls button:disabled{opacity:.25;cursor:default}
 :focus-visible{outline:3px solid #3674bb;outline-offset:3px}
 @keyframes rise{from{opacity:0;transform:translateY(24px)}}

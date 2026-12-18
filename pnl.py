@@ -148,6 +148,8 @@ def wrapped_stats(bets, year):
         return {"date": day(placed), "stake": stake, "returned": returned, "net": nets[i]}
 
     weekdays = Counter(placed.strftime("%A") for placed, _, _ in slips).most_common(1)[0]
+    hours = Counter(placed.hour for placed, _, _ in slips).most_common(1)[0]
+    biggest = max(range(len(slips)), key=lambda i: slips[i][1])
     busiest = Counter(placed.date() for placed, _, _ in slips).most_common(1)[0]
     return {
         "year": year,
@@ -157,6 +159,8 @@ def wrapped_stats(bets, year):
         "loseStreak": streak(lambda net: net < 0),
         "weekday": {"name": weekdays[0], "bets": weekdays[1]},
         "busiestDay": {"date": day(datetime.combine(busiest[0], datetime.min.time())), "bets": busiest[1]},
+        "biggestStake": slip(biggest),
+        "peakHour": {"hour": hours[0], "bets": hours[1]},
         "nightBets": sum(1 for placed, _, _ in slips if placed.hour < 5),  # midnight to 5 am
     }
 
