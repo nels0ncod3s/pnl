@@ -8,6 +8,7 @@ Run:  python pnl.py           (reads captures/)
 
 import json
 import sys
+from collections import Counter
 import webbrowser
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
@@ -126,6 +127,40 @@ def daily_totals(bets):
     return dict(sorted(dates.items()))
 
 
+def wrapped_stats(bets, year):
+    """Facts for the yearly Wrapped page. No order IDs leave this function."""
+    slips = sorted((b for b in bets.values() if b[0].year == year), key=lambda b: b[0])
+    if not slips:
+        return None
+    nets = [returned - stake for _, stake, returned in slips]
+    day = lambda moment: moment.strftime("%d %b")
+
+    def streak(wanted):
+        best, run = (0, None, None), 0
+        for i, net in enumerate(nets):
+            run = run + 1 if wanted(net) else 0
+            if run > best[0]:
+                best = (run, slips[i - run + 1][0], slips[i][0])
+        return {"length": best[0], "start": best[1] and day(best[1]), "end": best[2] and day(best[2])}
+
+    def slip(i):
+        placed, stake, returned = slips[i]
+        return {"date": day(placed), "stake": stake, "returned": returned, "net": nets[i]}
+
+    weekdays = Counter(placed.strftime("%A") for placed, _, _ in slips).most_common(1)[0]
+    busiest = Counter(placed.date() for placed, _, _ in slips).most_common(1)[0]
+    return {
+        "year": year,
+        "bestSlip": slip(nets.index(max(nets))),
+        "worstSlip": slip(nets.index(min(nets))),
+        "winStreak": streak(lambda net: net > 0),
+        "loseStreak": streak(lambda net: net < 0),
+        "weekday": {"name": weekdays[0], "bets": weekdays[1]},
+        "busiestDay": {"date": day(datetime.combine(busiest[0], datetime.min.time())), "bets": busiest[1]},
+        "nightBets": sum(1 for placed, _, _ in slips if placed.hour < 5),  # midnight to 5 am
+    }
+
+
 def main():
     folder = sys.argv[1] if len(sys.argv) > 1 else WEB.parent / "captures"
     bets, info = load_bets(folder)
@@ -134,6 +169,8 @@ def main():
         raise SystemExit(f"Missing capture folder: {folder}")
 
     data = {"months": by_month(bets), "daily": daily_totals(bets), "count": len(bets), **info}
+    year = max((placed.year for placed, _, _ in bets.values()), default=None)
+    data["wrapped"] = wrapped_stats(bets, year) if year else None
     # default=float turns Decimal amounts into plain numbers
     text = "window.PNL = " + json.dumps(data, indent=2, default=float) + ";"
     (WEB / "data.js").write_text(text, encoding="utf-8")

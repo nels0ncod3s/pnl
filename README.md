@@ -29,6 +29,7 @@ You need Python 3.10+ and Google Chrome.
 
 - `capture.py`: fetches bet history
 - `pnl.py`: adds up the figures
-- `web/`: the card page
+- `web/`: the dashboard page
+- `web/wrapped.html`: your yearly Wrapped story (also linked from the dashboard)
 
 Never share or commit `.profile/`, `captures/`, `sample/` or `web/data.js`.
