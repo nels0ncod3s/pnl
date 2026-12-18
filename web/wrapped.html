@@ -9,8 +9,14 @@
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
 </head>
 <body>
+  <div id="bg" aria-hidden="true"></div>
   <main id="stage" aria-live="polite"><p>Run <code>python pnl.py</code> first.</p></main>
   <div class="bars" id="bars"></div>
+  <nav class="controls" aria-label="Story controls">
+    <button id="prev" type="button" aria-label="Previous">‹</button>
+    <button id="toggle" type="button" aria-label="Pause">❚❚</button>
+    <button id="next" type="button" aria-label="Next">›</button>
+  </nav>
   <a class="close" href="index.html" aria-label="Back to the dashboard">×</a>
   <script src="data.js"></script>
   <script src="wrapped.js"></script>

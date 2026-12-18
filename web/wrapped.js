@@ -49,27 +49,78 @@ if (w && months.length) {
       more: `Take out your best slip, from ${w.bestSlip.date}, and your year is <b>${money(net - w.bestSlip.net)}</b>.`, last: true },
   ];
 
-  const bars = document.getElementById("bars");
-  bars.innerHTML = slides.map(() => "<i></i>").join("");
-  let at = 0;
+  // Reading time per slide: a base wait plus a little per character of text
+  const BASE_MS = 1800, PER_CHAR_MS = 20, MIN_MS = 2500;
+  const readMs = (s) =>
+    Math.max(MIN_MS, BASE_MS + (s.text + (s.more || "")).replace(/<[^>]+>/g, "").length * PER_CHAR_MS);
 
-  const show = (i) => {
+  const bars = document.getElementById("bars");
+  const toggle = document.getElementById("toggle");
+  let at = 0, userPaused = false, holding = false;
+
+  const syncPause = () => {
+    document.body.classList.toggle("paused", userPaused || holding || document.hidden);
+    toggle.textContent = userPaused ? "▶" : "❚❚";
+    toggle.setAttribute("aria-label", userPaused ? "Play" : "Pause");
+  };
+
+  function show(i) {
     at = Math.max(0, Math.min(slides.length - 1, i));
     const s = slides[at];
-    stage.className = s.theme;
+    document.body.classList.remove("red", "ink", "paper", "flip");
+    document.body.classList.add(s.theme);
+    if (at % 2) document.body.classList.add("flip");
+
     stage.innerHTML = `<section class="slide"><p class="kicker">${s.kicker}</p><h1 class="big">${s.big}</h1>
       <p class="text">${s.text}</p>${s.more ? `<p class="text">${s.more}</p>` : ""}
       ${s.last ? '<button id="again" type="button">Watch again</button>' : ""}</section>
       ${s.art ? `<img class="art" src="${s.art}" alt="">` : ""}`;
-    [...bars.children].forEach((bar, n) => bar.classList.toggle("done", n <= at));
-    document.getElementById("again")?.addEventListener("click", (e) => { e.stopPropagation(); show(0); });
-  };
 
-  stage.addEventListener("click", (e) => show(at + (e.clientX < innerWidth * 0.3 ? -1 : 1)));
+    // The current bar fills over the reading time, then the story moves on by itself
+    bars.innerHTML = slides.map((_, n) =>
+      n < at || (n === at && s.last) ? '<i class="done"></i>'
+      : n === at ? `<i><b style="--ms:${readMs(s)}ms"></b></i>` : "<i></i>").join("");
+    bars.querySelector("b")?.addEventListener("animationend", () => show(at + 1));
+
+    document.getElementById("prev").disabled = at === 0;
+    document.getElementById("next").disabled = at === slides.length - 1;
+    document.getElementById("again")?.addEventListener("click", () => show(0));
+  }
+
+  // Tap the left 30% to go back, the rest to go forward. Press and hold to pause.
+  let downAt = 0;
+  stage.addEventListener("pointerdown", (e) => {
+    if (e.target.closest("button")) return;
+    downAt = Date.now(); holding = true; syncPause();
+  });
+  const release = (e, tap) => {
+    if (!holding) return;
+    holding = false; syncPause();
+    if (tap && Date.now() - downAt < 250) show(at + (e.clientX < innerWidth * 0.3 ? -1 : 1));
+  };
+  stage.addEventListener("pointerup", (e) => release(e, true));
+  stage.addEventListener("pointercancel", (e) => release(e, false));
+  stage.addEventListener("pointerleave", (e) => release(e, false));
+
+  document.getElementById("prev").addEventListener("click", () => show(at - 1));
+  document.getElementById("next").addEventListener("click", () => show(at + 1));
+  toggle.addEventListener("click", () => { userPaused = !userPaused; syncPause(); });
+  document.addEventListener("visibilitychange", syncPause);
   addEventListener("keydown", (e) => {
-    if (e.key === "ArrowRight" || e.key === " ") show(at + 1);
+    if (e.key === "ArrowRight") show(at + 1);
     if (e.key === "ArrowLeft") show(at - 1);
+    if (e.key === " ") { e.preventDefault(); userPaused = !userPaused; syncPause(); }
     if (e.key === "Escape") location.href = "index.html";
   });
+
+  // Background: a pixel mosaic like the PnL card, soft glows and drifting naira signs
+  const rand = (a, b) => (a + Math.random() * (b - a)).toFixed(2);
+  document.getElementById("bg").innerHTML =
+    '<div class="glow one"></div><div class="glow two"></div><div class="grid">' +
+    Array.from({ length: 64 }, () => `<i style="--o:${rand(0.15, 0.85)};--d:${rand(0, 6)}s;--t:${rand(3, 8)}s"></i>`).join("") +
+    "</div>" +
+    Array.from({ length: 8 }, () =>
+      `<span class="drift" style="left:${rand(0, 95)}%;--s:${rand(28, 90)}px;--t:${rand(14, 26)}s;--d:-${rand(0, 20)}s">₦</span>`).join("");
+
   show(0);
 }
