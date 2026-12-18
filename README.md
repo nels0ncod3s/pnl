@@ -14,7 +14,8 @@ You need Python 3.10+ and Google Chrome.
 
 1. `python capture.py` (or double-click `Start_SportyBet.cmd`).
 2. Log in, open your **settled** bet history and leave Chrome open until it closes.
-3. `python pnl.py` to update and open the card.
+3. `python pnl.py` to update the data and open the dashboard.
+4. Click **Wrapped** in the header for your yearly story. It starts with a tap, plays music (🔊 mutes it), and the pills at the top jump between slides.
 
 ## Good to know
 
@@ -29,7 +30,6 @@ You need Python 3.10+ and Google Chrome.
 
 - `capture.py`: fetches bet history
 - `pnl.py`: adds up the figures
-- `web/`: the dashboard page
-- `web/wrapped.html`: your yearly Wrapped story (also linked from the dashboard)
+- `web/`: the dashboard (`index.html`) and your yearly story (`wrapped.html`)
 
 Never share or commit `.profile/`, `captures/`, `sample/` or `web/data.js`.

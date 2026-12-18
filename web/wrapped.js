@@ -12,7 +12,7 @@ const tone = (n) => (n >= 0 ? "pos" : "neg");
 // Soft ambient music made live in the browser (no audio file, nothing copyrighted).
 // Change VOLUME, CHORD_S (seconds per chord) or CHORDS to change the mood.
 const music = (() => {
-  const VOLUME = 0.5, CHORD_S = 6;
+  const VOLUME = 2.2, CHORD_S = 6;
   const CHORDS = [[220, 261.63, 329.63], [174.61, 220, 261.63], [130.81, 164.81, 196], [196, 246.94, 293.66]];
   let ctx, master, filter, next = 0, step = 0, on = true;
 
@@ -39,7 +39,12 @@ const music = (() => {
   return {
     start() {
       ctx = new (window.AudioContext || window.webkitAudioContext)();
-      master = ctx.createGain(); master.gain.value = 0; master.connect(ctx.destination);
+      master = ctx.createGain(); master.gain.value = 0;
+      // A limiter keeps the loudest moments from distorting at full volume
+      const limiter = ctx.createDynamicsCompressor();
+      limiter.threshold.value = -8; limiter.knee.value = 12; limiter.ratio.value = 10;
+      limiter.attack.value = 0.005; limiter.release.value = 0.25;
+      master.connect(limiter); limiter.connect(ctx.destination);
       filter = ctx.createBiquadFilter(); filter.type = "lowpass"; filter.frequency.value = 1400; filter.connect(master);
       master.gain.linearRampToValueAtTime(VOLUME, ctx.currentTime + 4);
       next = ctx.currentTime + 0.1; schedule(); setInterval(schedule, 1000);
@@ -134,6 +139,22 @@ if (w && months.length) {
     toggle.setAttribute("aria-label", userPaused ? "Play" : "Pause");
   };
 
+  // Shrink a slide if needed so all of it fits the screen, on any device
+  function fit() {
+    const box = stage.querySelector(".fit");
+    if (!box) return;
+    box.style.setProperty("--fit", 1);
+    const css = getComputedStyle(stage), px = (key) => parseFloat(css[key]);
+    const art = stage.querySelector(".art");
+    const artRoom = art && innerWidth > 700 ? art.getBoundingClientRect().width + innerWidth * 0.04 : 0;
+    const roomH = stage.clientHeight - px("paddingTop") - px("paddingBottom");
+    const roomW = stage.clientWidth - px("paddingLeft") - px("paddingRight") - artRoom;
+    const scale = Math.min(1, roomH / box.scrollHeight, roomW / box.scrollWidth);
+    box.style.setProperty("--fit", Math.max(scale, 0.3).toFixed(3));
+  }
+  addEventListener("resize", fit);
+  document.fonts?.ready.then(fit);
+
   function show(i) {
     at = Math.max(0, Math.min(slides.length - 1, i));
     const s = slides[at];
@@ -141,9 +162,10 @@ if (w && months.length) {
     document.body.classList.add(s.theme);
     if (at % 2) document.body.classList.add("flip");
 
-    stage.innerHTML = `<section class="slide"><p class="kicker">${s.kicker}</p><h1 class="big">${s.big}</h1>
+    stage.classList.toggle("has-art", Boolean(s.art));
+    stage.innerHTML = `<section class="slide"><div class="fit"><p class="kicker">${s.kicker}</p><h1 class="big">${s.big}</h1>
       <p class="text">${s.text}</p>${s.more ? `<p class="text">${s.more}</p>` : ""}${s.extra || ""}
-      ${s.last ? '<button id="again" type="button">Watch again</button>' : ""}</section>
+      ${s.last ? '<button id="again" type="button">Watch again</button>' : ""}</div></section>
       ${s.art ? `<img class="art" src="${s.art}" alt="">` : ""}`;
 
     // The current bar fills over the reading time, then the story moves on by itself
@@ -155,12 +177,21 @@ if (w && months.length) {
     }).join("");
     bars.querySelector("b")?.addEventListener("animationend", () => show(at + 1));
 
+    fit();
     document.getElementById("prev").disabled = at === 0;
     document.getElementById("next").disabled = at === slides.length - 1;
     document.getElementById("again")?.addEventListener("click", () => show(0));
   }
 
-  const begin = (to = 1) => { started = true; music.start(); document.getElementById("sound").hidden = false; show(to); };
+  let muted = false;
+  try { muted = localStorage.getItem("wrapped-muted") === "1"; } catch {}
+  const begin = (to = 1) => {
+    started = true; music.start();
+    const button = document.getElementById("sound");
+    button.hidden = false;
+    if (muted) { music.toggle(); button.textContent = "🔇"; button.setAttribute("aria-label", "Play music"); }
+    show(to);
+  };
   const go = (to) => (!started && at === 0 && to > 0 ? begin(to) : show(to));
 
   // Tap the left 30% to go back, the rest to go forward. Press and hold to pause.
@@ -189,6 +220,7 @@ if (w && months.length) {
   document.addEventListener("visibilitychange", () => { syncPause(); music.visible(!document.hidden); });
   document.getElementById("sound").addEventListener("click", (e) => {
     const on = music.toggle();
+    try { localStorage.setItem("wrapped-muted", on ? "0" : "1"); } catch {}
     e.currentTarget.textContent = on ? "🔊" : "🔇";
     e.currentTarget.setAttribute("aria-label", on ? "Mute music" : "Play music");
   });
